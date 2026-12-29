@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECE Lecture RAG — Grounded Text Retrieval</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- ───── Sidebar ───── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">ECE</div>
+        <div class="logo-text">
+          <span class="logo-title">ECE Lecture RAG</span>
+          <span class="logo-sub">Text RAG · Gemini</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-title">Settings</div>
+
+      <div class="nav-field">
+        <label for="subjectSelect">Subject <span class="req">*</span></label>
+        <select id="subjectSelect" required>
+          <option value="">Select subject…</option>
+        </select>
+      </div>
+
+      <div class="nav-field">
+        <label for="modeSelect">Retrieval Strategy</label>
+        <select id="modeSelect">
+          <option value="dense" selected>Dense Vector (Baseline)</option>
+          <option value="hybrid">Hybrid Fusion</option>
+          <option value="sparse">Sparse BM25</option>
+          <option value="hybrid_rerank">Hybrid + Rerank</option>
+        </select>
+      </div>
+
+      <div class="nav-field-row">
+        <div class="nav-field compact">
+          <label for="topKInput">Top-K</label>
+          <input id="topKInput" type="number" min="1" max="20" value="3" />
+        </div>
+        <div class="nav-field compact">
+          <label for="thresholdInput">Min Sim</label>
+          <input id="thresholdInput" type="number" min="0" max="1" step="0.05" value="0.0" />
+        </div>
+      </div>
+
+      <div class="nav-field">
+        <label for="firstStageInput">1st Stage K (hybrid)</label>
+        <input id="firstStageInput" type="number" min="5" max="100" value="25" />
+      </div>
+
+      <div class="nav-toggles">
+        <label class="toggle-row">
+          <input id="strictGroundingChk" type="checkbox" checked />
+          <span>Strict Grounding</span>
+        </label>
+        <label class="toggle-row">
+          <input id="evaluateChk" type="checkbox" checked />
+          <span>Live Evaluation</span>
+        </label>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button id="openIngestBtn" type="button" class="btn btn-outline btn-block">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Ingest Slides
+      </button>
+      <div class="status-row">
+        <span id="healthBadge" class="status-dot"></span>
+        <span id="healthText" class="status-label">Connecting…</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ───── Main Chat Area ───── -->
+  <main class="chat-main">
+    <!-- Mobile top bar (hidden on desktop) -->
+    <header class="mobile-bar">
+      <button id="menuToggle" class="icon-btn" aria-label="Toggle menu">☰</button>
+      <span class="mobile-title">ECE Lecture RAG</span>
+      <span id="healthBadgeMobile" class="status-dot"></span>
+    </header>
+
+    <!-- Welcome / empty state -->
+    <div id="welcomeScreen" class="welcome-screen">
+      <div class="welcome-content">
+        <div class="welcome-icon">🎓</div>
+        <h1>ECE Lecture RAG</h1>
+        <p class="welcome-sub">Ask questions about your course slides — answers are grounded in retrieved lecture content with inline citations.</p>
+        <div class="sample-prompts">
+          <button type="button" class="sample-chip" data-q="Τι είναι ο πολυμορφισμός (polymorphism) στην C++ και πώς λειτουργούν οι virtual συναρτήσεις;">Πολυμορφισμός &amp; virtual</button>
+          <button type="button" class="sample-chip" data-q="What is the difference between class and struct in C++?">class vs struct</button>
+          <button type="button" class="sample-chip" data-q="Ποια είναι η συνταγή για να φτιάξω μουσακά;">Off-topic refusal test 🍳</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat messages container -->
+    <div id="chatMessages" class="chat-messages hidden"></div>
+
+    <!-- Input bar (always at bottom) -->
+    <div class="input-bar">
+      <div id="formError" class="inline-error hidden"></div>
+      <form id="queryForm" class="input-form" novalidate>
+        <textarea id="queryInput" rows="1" placeholder="Ask about your course slides…" required></textarea>
+        <button id="submitBtn" type="submit" class="send-btn" aria-label="Send">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- ───── Sources / Details Side Panel ───── -->
+  <aside id="detailsPanel" class="details-panel hidden">
+    <div class="details-header">
+      <h2>Sources & Evaluation</h2>
+      <button id="closeDetails" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+
+    <div id="detailsContent" class="details-body">
+      <!-- Evaluation section -->
+      <div id="evalSection" class="detail-section hidden">
+        <div class="detail-section-header">
+          <h3>Response Evaluation</h3>
+          <span id="evalVerdictBadge" class="verdict-badge"></span>
+        </div>
+        <div class="eval-grid">
+          <div class="eval-metric">
+            <span class="eval-metric-label">Groundedness</span>
+            <span id="evalGroundedness" class="eval-metric-value">—</span>
+          </div>
+          <div class="eval-metric">
+            <span class="eval-metric-label">Relevance</span>
+            <span id="evalRelevance" class="eval-metric-value">—</span>
+          </div>
+          <div class="eval-metric">
+            <span class="eval-metric-label">Citation Validity</span>
+            <span id="evalCitationVal" class="eval-metric-value">—</span>
+          </div>
+          <div class="eval-metric">
+            <span class="eval-metric-label">Refusal Check</span>
+            <span id="evalRefusalOk" class="eval-metric-value">—</span>
+          </div>
+          <div class="eval-metric overall">
+            <span class="eval-metric-label">Overall</span>
+            <span id="evalOverall" class="eval-metric-value">—</span>
+          </div>
+        </div>
+        <p id="evalRationale" class="eval-rationale"></p>
+        <div id="evalUnsupportedBox" class="unsupported-box hidden">
+          <strong>Unsupported Claims:</strong>
+          <ul id="evalUnsupportedList"></ul>
+        </div>
+      </div>
+
+      <!-- Sources section -->
+      <div id="sourcesSection" class="detail-section">
+        <div class="detail-section-header">
+          <h3>Retrieved Slides (<span id="chunkCountLabel">0</span>)</h3>
+          <span id="latencySummary" class="latency-text"></span>
+        </div>
+        <div id="chunksList" class="chunks-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ───── Ingestion Modal ───── -->
+  <div id="ingestModalBackdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-labelledby="ingestModalTitle">
+      <div class="modal-header">
+        <h2 id="ingestModalTitle">Ingest Lecture Slides</h2>
+        <button id="closeIngestBtn" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-desc">Upload a folder of PDFs (or ZIP archives) and index them into the vector store.</p>
+
+      <form id="ingestForm">
+        <div class="form-field">
+          <label for="ingestSubjectInput">Target Subject ID <span class="req">*</span></label>
+          <input id="ingestSubjectInput" type="text" placeholder="e.g. DATA_STRUCTURES_2026" required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="ingestStrategySelect">Chunking Method</label>
+            <select id="ingestStrategySelect">
+              <option value="slide_level" selected>Slide-by-Slide (Baseline)</option>
+              <option value="multimodal">Multimodal (Slide Images via Gemini)</option>
+              <option value="fixed">Fixed Character Window</option>
+              <option value="markdown_headers">Markdown Headers</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="ingestProviderSelect">Embedding Provider</label>
+            <select id="ingestProviderSelect">
+              <option value="gemini" selected>Gemini</option>
+              <option value="openai">OpenAI</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="fixedChunkOptions" class="form-row-3 hidden">
+          <div class="form-field">
+            <label for="ingestChunkSize">Chunk Size</label>
+            <input id="ingestChunkSize" type="number" min="200" max="5000" value="1000" />
+          </div>
+          <div class="form-field">
+            <label for="ingestChunkOverlap">Overlap</label>
+            <input id="ingestChunkOverlap" type="number" min="0" max="1000" value="200" />
+          </div>
+          <div class="form-field checkbox-field">
+            <label><input id="ingestContinuousChk" type="checkbox" /><span>Continuous</span></label>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>Select Folder or Files <span class="req">*</span></label>
+          <div class="upload-actions">
+            <label class="btn btn-outline file-btn">
+              📁 Choose Folder
+              <input id="folderInput" type="file" webkitdirectory multiple hidden />
+            </label>
+            <label class="btn btn-outline file-btn">
+              📄 Choose PDFs / ZIPs
+              <input id="filesInput" type="file" multiple accept=".pdf,.zip" hidden />
+            </label>
+          </div>
+          <div id="selectedFilesInfo" class="files-info">No files selected.</div>
+        </div>
+
+        <div id="ingestStatus" class="ingest-status hidden"></div>
+
+        <div class="modal-footer">
+          <button id="cancelIngestBtn" type="button" class="btn btn-ghost">Cancel</button>
+          <button id="runIngestBtn" type="submit" class="btn btn-primary">Start Ingestion</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

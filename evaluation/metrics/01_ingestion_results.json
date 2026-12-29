@@ -1,0 +1,17 @@
+{
+  "total_pdfs": 4,
+  "total_pages": 5,
+  "total_raw_characters": 4434,
+  "total_chunks_generated": 6,
+  "total_chunks_inserted_to_db": 5,
+  "total_chunks_active_in_db": 5,
+  "duplicates_detected_and_skipped": 1,
+  "empty_documents_skipped": 1,
+  "embedding_dimensions": 1536,
+  "model": "text-embedding-3-small",
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "subject_id": "GENERAL",
+  "test_date": "2026-09-21",
+  "status": "PASSED"
+}

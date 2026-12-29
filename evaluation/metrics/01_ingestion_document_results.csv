@@ -1,0 +1,5 @@
+filename,page_count,raw_char_count,chunks_generated,chunks_inserted,duplicate_chunks,status,verification_notes
+empty input.pdf,1,0,0,0,0,skipped_empty,"Verified: 0 chunks created or inserted; pipeline logged warning and skipped without calling OpenAI or Supabase."
+long text.pdf,2,2958,4,4,0,ingested,"Verified: 4 chunks produced with exact 200-char overlap between consecutive chunks; all 4 embedded and inserted under 'GENERAL' (IDs: 1117-1120)."
+short text - Copy.pdf,1,738,1,1,0,ingested,"Verified: Length is 738 chars (<= 1000), producing exactly 1 chunk; embedded and inserted under 'GENERAL' (ID: 1121)."
+short text.pdf,1,738,1,0,1,skipped_duplicate,"Verified: Produces 1 chunk identical to short text - Copy.pdf; pre-embedding check detected existing SHA-256 hash (5d1ba2bb854bbc6ec39d6eef70028586bc5897ef34fb365e35ae52e448f884d1); 0 tokens used and 0 rows inserted."

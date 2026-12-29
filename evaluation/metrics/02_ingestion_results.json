@@ -1,0 +1,14 @@
+{
+  "total_pdfs": 10,
+  "total_pages": 442,
+  "total_raw_characters": 102551,
+  "total_chunks_generated": 134,
+  "total_chunks_in_db": 134,
+  "duplicates_detected": 0,
+  "embedding_dimensions": 1536,
+  "model": "text-embedding-3-small",
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "subject_id": "OOP",
+  "audit_date": "2026-09-21"
+}

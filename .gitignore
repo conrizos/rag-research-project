@@ -1,0 +1,36 @@
+# Environment variables & secrets
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv/
+.pytest_cache/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Copyrighted source materials, rendered slides, and local caches
+source_pdfs/
+data/pdfs/*.pdf
+scratch/
+*.pdf
+*.db
+*.sqlite
+*.sqlite3
+*_embeddings_cache.json
+
+# Logs
+*.log
+logs/
